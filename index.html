@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POMO — Focus Timer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-sakura">
+
+    <canvas id="particleCanvas"></canvas>
+    <div class="bg-layer bg-base"></div>
+    <div class="bg-layer bg-overlay"></div>
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-icon">◉</span>
+            <span>POMO</span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <button class="nav-item active" data-view="timer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>
+                <span>Timer</span>
+            </button>
+            <button class="nav-item" data-view="tasks">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12l2 2 4-4"/><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+                <span>Tareas</span>
+            </button>
+            <button class="nav-item" data-view="stats">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>
+                <span>Stats</span>
+            </button>
+        </nav>
+
+        <!-- TEMAS DROPDOWN -->
+        <div class="sidebar-themes">
+            <p class="sidebar-label">ESTILO</p>
+            <div class="theme-dropdown" id="themeDropdown">
+                <button class="theme-selected-btn" id="themeSelectedBtn">
+                    <span class="theme-selected-icon" id="themeSelectedIcon">🌸</span>
+                    <span class="theme-selected-name" id="themeSelectedName">Sakura</span>
+                    <svg class="theme-chevron" id="themeChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6,9 12,15 18,9"/></svg>
+                </button>
+                <div class="theme-dropdown-list" id="themeDropdownList">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ALARMA -->
+        <div class="sidebar-alarm">
+            <p class="sidebar-label">ALARMA</p>
+            <div class="alarm-sounds" id="alarmSounds"></div>
+            <div class="alarm-volume-row">
+                <svg class="vol-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <polygon points="11,5 6,9 2,9 2,15 6,15 11,19"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+                <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.8" class="vol-slider">
+            </div>
+            <div class="alarm-actions">
+                <label class="alarm-upload-btn" title="Subir tu propia alarma">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17,8 12,3 7,8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span id="uploadLabel">Subir audio</span>
+                    <input type="file" id="alarmUpload" accept="audio/*" class="hidden">
+                </label>
+                <button class="alarm-preview-btn" id="previewAlarmBtn" title="Escuchar">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+                    Preview
+                </button>
+            </div>
+        </div>
+
+        <!-- SESIÓN -->
+        <div class="sidebar-session">
+            <p class="sidebar-label">SESIÓN</p>
+            <div class="session-badges" id="sessionDots">
+                <span class="s-dot active"></span>
+                <span class="s-dot"></span>
+                <span class="s-dot"></span>
+                <span class="s-dot"></span>
+            </div>
+            <p class="session-count" id="sessionLabel">#1</p>
+        </div>
+    </aside>
+
+    <main class="main-area">
+
+        <!-- TIMER -->
+        <section class="view active" id="view-timer">
+            <div class="timer-wrap">
+                <div class="mode-pills">
+                    <button class="pill active" data-mode="pomo">Focus</button>
+                    <button class="pill" data-mode="short">Short Break</button>
+                    <button class="pill" data-mode="long">Long Break</button>
+                </div>
+                <div class="ring-container">
+                    <svg class="progress-ring" viewBox="0 0 300 300">
+                        <defs>
+                            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" class="grad-stop-1"/>
+                                <stop offset="100%" class="grad-stop-2"/>
+                            </linearGradient>
+                            <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="5" result="blur"/>
+                                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                            </filter>
+                        </defs>
+                        <circle class="ring-track" cx="150" cy="150" r="130"/>
+                        <circle class="ring-fill" id="ringFill" cx="150" cy="150" r="130"
+                            stroke-dasharray="816.81" stroke-dashoffset="0"
+                            transform="rotate(-90 150 150)" filter="url(#glowFilter)"/>
+                    </svg>
+                    <div class="timer-inner">
+                        <div class="timer-mode-label" id="modeLabelInner">Focus</div>
+                        <div class="timer-display" id="timer">25:00</div>
+                        <p class="status-msg" id="statusMsg">Listo para concentrarte</p>
+                    </div>
+                </div>
+                <div class="main-controls">
+                    <button id="resetBtn" class="ctrl-btn ctrl-sm" title="Reiniciar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    </button>
+                    <button id="startBtn" class="ctrl-btn ctrl-main" title="Iniciar / Pausar">
+                        <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"/></svg>
+                        <svg id="iconPause" class="hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="3" width="5" height="18" rx="1"/></svg>
+                    </button>
+                    <button id="skipBtn" class="ctrl-btn ctrl-sm hidden" title="Saltar">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,4 15,12 5,20"/><line x1="19" y1="4" x2="19" y2="20" stroke="currentColor" stroke-width="2.5"/></svg>
+                    </button>
+                </div>
+                <p class="keyboard-hint">Space · play/pause &nbsp;&nbsp;·&nbsp;&nbsp; R · reiniciar</p>
+            </div>
+        </section>
+
+        <!-- TAREAS -->
+        <section class="view" id="view-tasks">
+            <div class="view-header">
+                <h2 class="view-title">Mis Tareas</h2>
+                <button class="add-btn" id="openModalBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Nueva tarea
+                </button>
+            </div>
+            <div id="taskList" class="task-list"></div>
+            <p class="empty-hint" id="emptyHint">Nada por aquí aún — agrega tu primera tarea ✦</p>
+        </section>
+
+        <!-- STATS -->
+        <section class="view" id="view-stats">
+            <div class="view-header">
+                <h2 class="view-title">Estadísticas</h2>
+                <button class="reset-stats-btn" id="resetStatsBtn">Resetear</button>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-card stat-card--wide">
+                    <div class="stat-card-top">
+                        <div class="stat-icon-wrap">🍅</div>
+                        <div class="stat-body">
+                            <span class="stat-num" id="statPomos">0</span>
+                            <span class="stat-label">Pomodoros totales</span>
+                        </div>
+                    </div>
+                    <div class="stat-bar-track"><div class="stat-bar-fill" id="barPomos" style="width:0%"></div></div>
+                </div>
+                <div class="stat-card stat-card--wide">
+                    <div class="stat-card-top">
+                        <div class="stat-icon-wrap">⏱</div>
+                        <div class="stat-body">
+                            <span class="stat-num" id="statMinutes">0</span>
+                            <span class="stat-label">Minutos enfocados</span>
+                        </div>
+                    </div>
+                    <div class="stat-bar-track"><div class="stat-bar-fill" id="barMinutes" style="width:0%"></div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon-wrap">✅</div>
+                    <span class="stat-num" id="statTasks">0</span>
+                    <span class="stat-label">Tareas hechas</span>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon-wrap">🔥</div>
+                    <span class="stat-num" id="statStreak">0</span>
+                    <span class="stat-label">Racha días</span>
+                </div>
+            </div>
+            <div class="daily-goal-card">
+                <div class="daily-goal-top">
+                    <div class="daily-goal-info">
+                        <p class="daily-goal-label">OBJETIVO HOY</p>
+                        <p class="daily-goal-count" id="dailyGoalCount">0 / 8</p>
+                    </div>
+                    <div class="daily-goal-adj">
+                        <button class="goal-btn" id="goalMinus">−</button>
+                        <span class="goal-target" id="goalTarget">8</span>
+                        <button class="goal-btn" id="goalPlus">+</button>
+                    </div>
+                </div>
+                <div class="daily-progress-track"><div class="daily-progress-fill" id="dailyProgressFill" style="width:0%"></div></div>
+                <p class="daily-goal-sub" id="dailyGoalSub">¡Comienza tu primer pomodoro del día!</p>
+            </div>
+            <div class="heatmap-card">
+                <div class="heatmap-card-header">
+                    <p class="sidebar-label">ACTIVIDAD HOY — POR HORA</p>
+                    <div class="heatmap-legend">
+                        <span>Menos</span>
+                        <div class="legend-blocks">
+                            <span class="lb" data-n="0"></span><span class="lb" data-n="1"></span>
+                            <span class="lb" data-n="2"></span><span class="lb" data-n="3"></span><span class="lb" data-n="4"></span>
+                        </div>
+                        <span>Más</span>
+                    </div>
+                </div>
+                <div class="heatmap" id="heatmap"></div>
+                <div class="heatmap-hour-labels">
+                    <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+                </div>
+            </div>
+            <div class="insight-card" id="insightCard">
+                <span class="insight-icon" id="insightIcon">⚡</span>
+                <div class="insight-text">
+                    <p class="insight-title" id="insightTitle">Tu hora pico</p>
+                    <p class="insight-sub" id="insightSub">Completa un pomodoro para ver tus patrones</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="toastContainer" class="toast-container"></div>
+    <audio id="alarmSound" preload="auto"></audio>
+    <script src="script.js"></script>
+</body>
+</html>
